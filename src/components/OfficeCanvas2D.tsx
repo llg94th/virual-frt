@@ -1240,6 +1240,7 @@ export const OfficeCanvas2D: React.FC<OfficeCanvas2DProps> = ({
   useEffect(() => {
     let animationFrameId: number;
     let lastZoomHudSync = 0;
+    let lastFrameTime: number | null = null;
 
     const renderFrame = (time: number) => {
       const canvas = canvasRef.current;
@@ -1419,10 +1420,16 @@ export const OfficeCanvas2D: React.FC<OfficeCanvas2DProps> = ({
         }
       }
 
-      // Smooth spring-like interpolation
-      cam.x += (cam.targetX - cam.x) * 0.085;
-      cam.y += (cam.targetY - cam.y) * 0.085;
-      cam.zoom += (cam.targetZoom - cam.zoom) * 0.075;
+      // Smooth spring-like interpolation theo thời gian thực (hệ số gốc tính cho 60 FPS),
+      // để camera bám nhanh như nhau trên máy chậm. Chặn dt khi tab vừa được mở lại.
+      const frames60 =
+        lastFrameTime === null ? 1 : Math.min(250, time - lastFrameTime) / (1000 / 60);
+      lastFrameTime = time;
+      const panAlpha = 1 - Math.pow(1 - 0.085, frames60);
+      const zoomAlpha = 1 - Math.pow(1 - 0.075, frames60);
+      cam.x += (cam.targetX - cam.x) * panAlpha;
+      cam.y += (cam.targetY - cam.y) * panAlpha;
+      cam.zoom += (cam.targetZoom - cam.zoom) * zoomAlpha;
 
       if (time - lastZoomHudSync > 240) {
         lastZoomHudSync = time;

@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
-/** API public: tối đa 10 lần đổi assignee gần nhất (chỉ đọc từ cache RAM của server) */
+/** API public: tối đa 50 hoạt động Jira gần nhất (chỉ đọc từ cache RAM của server) */
 const ASSIGNEE_HISTORY_API_URL = '/api/public/assignee-history';
 const REFRESH_MS = 15_000;
-const MAX_ITEMS = 10;
+const MAX_ITEMS = 50;
 
 interface AssigneeHistoryItem {
   id: string;
   ticketKey: string;
-  summary: string;
   byAccount: string;
   byDisplayName: string;
   kind?: 'ASSIGNEE' | 'STATUS';
@@ -31,12 +30,15 @@ function timeAgo(iso: string, nowMs: number): string {
 }
 
 /**
- * Overlay nền mờ (glass) hiển thị lịch sử Jira gần nhất, tối đa 10 dòng:
+ * Overlay nền mờ (glass) cao gần bằng màn hình, hiển thị hoạt động Jira gần nhất
+ * (tối đa 50, không cuộn: chỉ hiện những dòng vừa khung). Không hiện tiêu đề/nội dung ticket.
  * - ĐỔI ASSIGNEE (🚶): nhân vật đi bộ mang hồ sơ sang người nhận
  * - ĐỔI TRẠNG THÁI (📌): chỉ là log, không có chuyến đi
  * Dữ liệu lấy từ `/api/public/assignee-history` (cache server, không gọi Jira trực tiếp).
  */
-export const AssigneeHistoryOverlay: React.FC = () => {
+export const AssigneeHistoryOverlay: React.FC<{ isHudHidden: boolean }> = ({
+  isHudHidden,
+}) => {
   const [items, setItems] = useState<AssigneeHistoryItem[]>([]);
   const [collapsed, setCollapsed] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -64,54 +66,54 @@ export const AssigneeHistoryOverlay: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [load]);
 
+  // Khi hiện HUD thì chừa chỗ cho thanh trên cùng và nút Activity Feed góc dưới trái
+  const bottom = isHudHidden ? 'bottom-3' : 'bottom-20';
+  const top = collapsed ? '' : isHudHidden ? 'top-3' : 'top-52';
+
   return (
     <aside
-      className="fixed left-3 bottom-3 z-30 w-[min(360px,calc(100vw-1.5rem))] rounded-2xl border border-white/40 bg-slate-900/45 text-slate-50 shadow-2xl backdrop-blur-md"
-      aria-label="Lịch sử đổi assignee Jira"
+      className={`fixed left-3 z-30 flex w-[min(420px,calc(100vw-1.5rem))] flex-col rounded-2xl border border-white/40 bg-slate-900/55 text-slate-50 shadow-2xl backdrop-blur-md ${top} ${bottom}`}
+      aria-label="Lịch sử hoạt động Jira"
     >
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] font-extrabold tracking-wide"
+        className="flex w-full shrink-0 items-center justify-between gap-2 px-4 py-2.5 text-left text-lg font-extrabold tracking-wide"
         aria-expanded={!collapsed}
       >
-        <span>🕘 Lịch sử Jira ({items.length}/{MAX_ITEMS})</span>
+        <span>🕘 Lịch sử Jira</span>
         <span className="opacity-70">{collapsed ? '▲' : '▼'}</span>
       </button>
 
       {!collapsed && (
-        <ul className="max-h-[42vh] overflow-y-auto px-3 pb-3 text-[11px] leading-snug">
+        // flex-wrap + overflow-hidden: dòng không vừa khung rơi sang cột ẩn, không bị cắt nửa
+        <ul className="mx-4 mb-2 flex min-h-0 flex-1 flex-col flex-wrap content-start gap-x-8 overflow-hidden text-base leading-snug">
           {items.length === 0 && (
-            <li className="py-2 opacity-70">Chưa có hoạt động Jira nào gần đây.</li>
+            <li className="w-full py-2 opacity-70">Chưa có hoạt động Jira nào gần đây.</li>
           )}
-          {items.map((it) => (
-            <li key={it.id} className="border-t border-white/15 py-1.5 first:border-t-0">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-extrabold text-sky-200">{it.ticketKey}</span>
-                <span className="shrink-0 opacity-70">{timeAgo(it.at, nowMs)}</span>
-              </div>
-              <div className="truncate opacity-85" title={it.summary}>
-                {it.summary || '—'}
-              </div>
-              {it.kind === 'STATUS' ? (
-                <div>
-                  <span className="opacity-60">📌 </span>
-                  <span className="opacity-80">{it.byAccount || '?'}</span>
-                  <span className="mx-1 opacity-60">chuyển sang</span>
-                  <span className="font-bold text-amber-200">{it.targetLabel || '—'}</span>
+          {items.map((it) => {
+            const isStatus = it.kind === 'STATUS';
+            const target = isStatus
+              ? it.targetLabel || '—'
+              : it.targetLabel || it.assigneeDisplayName || it.assigneeAccount;
+            return (
+              <li key={it.id} className="w-full border-t border-white/15 py-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="truncate font-extrabold text-sky-200">{it.ticketKey}</span>
+                  <span className="shrink-0 text-sm opacity-70">{timeAgo(it.at, nowMs)}</span>
                 </div>
-              ) : (
-                <div>
-                  <span className="opacity-60">🚶 </span>
-                  <span className="opacity-80">{it.byAccount || '?'}</span>
-                  <span className="mx-1 opacity-60">giao cho</span>
-                  <span className="font-bold text-emerald-200">
-                    {it.targetLabel || it.assigneeDisplayName || it.assigneeAccount}
+                <div className="truncate" title={`${it.byAccount} → ${target}`}>
+                  {isStatus ? '📌 ' : '🚶 '}
+                  <span>{it.byAccount || '?'}</span>
+                  <span className="mx-1 opacity-60">{isStatus ? 'chuyển' : 'giao'}</span>
+                  <span className="mr-1 opacity-60">→</span>
+                  <span className={`font-bold ${isStatus ? 'text-amber-200' : 'text-emerald-200'}`}>
+                    {target}
                   </span>
                 </div>
-              )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </aside>

@@ -34,7 +34,7 @@ const CREDENTIALS_FILE = path.join(VAULT_DIR, '.credentials.enc.json');
 const MASTER_KEY_FILE = path.join(VAULT_DIR, '.master.key');
 const ACTIVE_USERS_TODAY_FILE = path.join(VAULT_DIR, '.active-users-today.json');
 const ASSIGNEE_HISTORY_FILE = path.join(VAULT_DIR, '.assignee-history.json');
-const MAX_ASSIGNEE_HISTORY = 10;
+const MAX_ASSIGNEE_HISTORY = 50;
 
 const PORT = Number(process.env.PORT || 8787);
 const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
@@ -788,7 +788,7 @@ export function extractAssigneeChangesFromJiraXml(xmlText) {
   return out;
 }
 
-/** Ring buffer tối đa 10 mục lịch sử Jira gần nhất (mới nhất đứng đầu), lưu qua restart trong VAULT_DIR */
+/** Ring buffer tối đa 50 mục lịch sử Jira gần nhất (mới nhất đứng đầu), lưu qua restart trong VAULT_DIR */
 const assigneeHistory = [];
 
 function loadPersistedAssigneeHistory() {
@@ -2898,7 +2898,7 @@ export function createOfficeProxyServer() {
 
       // ----------------------------------------------------------------------
       // B00. PUBLIC ASSIGNEE HISTORY API (`GET /api/public/assignee-history`)
-      //      Tối đa 10 lần đổi assignee gần nhất, chỉ đọc từ cache RAM (timer nền cập nhật), không gọi upstream.
+      //      Tối đa 50 hoạt động Jira gần nhất, chỉ đọc từ cache RAM (timer nền cập nhật), không gọi upstream.
       // ----------------------------------------------------------------------
       if (pathname === '/api/public/assignee-history' && method === 'GET') {
         if (!checkPublicRateLimit(req)) {

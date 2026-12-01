@@ -196,7 +196,7 @@ const VirtualFrtOfficeWorkspace: React.FC = () => {
 
   return (
     <div className="relative w-screen h-screen bg-[#f4f6fa] text-slate-900 overflow-hidden select-none">
-      <AssigneeHistoryOverlay />
+      <AssigneeHistoryOverlay isHudHidden={isHudHidden} />
       {/* ====================================================================
           1. FULL-BLEED 2.5D ISOMETRIC OFFICE CANVAS STAGE (100VW x 100VH)
       ==================================================================== */}

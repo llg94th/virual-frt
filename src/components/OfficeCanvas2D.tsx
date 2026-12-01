@@ -86,6 +86,10 @@ import {
   worldVecToIsoVec,
 } from './isometricRenderer';
 
+/** Trần độ phân giải canvas: càng nhiều pixel thì vẽ càng chậm */
+const MAX_CANVAS_DPR = 1.5;
+const MAX_CANVAS_PIXELS = 2560 * 1440;
+
 const EXTRA_NHA_THUOC_SLOTS: NhaThuocSeatSlot[] = ALL_OFFICE_SEAT_SLOTS.filter(
   (s) => !s.deskId
 );
@@ -1231,7 +1235,7 @@ export const OfficeCanvas2D: React.FC<OfficeCanvas2DProps> = ({
   }, [autoFollowEvent, isFreeCamera, switchToOverviewCamera, activateAutoFocusEventCamera]);
 
   // ============================================================================
-  // MAIN 60FPS ISOMETRIC 2.5D RENDER & CAMERA DIRECTOR LOOP (HiDPI SUPPORTED)
+  // MAIN 60FPS ISOMETRIC 2.5D RENDER & CAMERA DIRECTOR LOOP (HiDPI SUPPORTED, PIXEL BUDGET)
   // ============================================================================
   useEffect(() => {
     let animationFrameId: number;
@@ -1243,8 +1247,7 @@ export const OfficeCanvas2D: React.FC<OfficeCanvas2DProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Khung hình game luôn tự động giãn tối đa 100% màn hình (Full Viewport WxH) với độ nét HiDPI 2.5x
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      // Khung hình game luôn tự động giãn tối đa 100% màn hình (Full Viewport WxH) với độ nét HiDPI có giới hạn
       const viewW = Math.max(
         320,
         canvas.clientWidth || window.innerWidth || OFFICE_CANVAS_WIDTH
@@ -1252,6 +1255,12 @@ export const OfficeCanvas2D: React.FC<OfficeCanvas2DProps> = ({
       const viewH = Math.max(
         240,
         canvas.clientHeight || window.innerHeight || OFFICE_CANVAS_HEIGHT
+      );
+      // Màn TV/4K: chặn số pixel phải vẽ mỗi khung hình (có thể xuống dưới 1x)
+      const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        MAX_CANVAS_DPR,
+        Math.sqrt(MAX_CANVAS_PIXELS / (viewW * viewH))
       );
       const targetW = Math.round(viewW * dpr);
       const targetH = Math.round(viewH * dpr);
